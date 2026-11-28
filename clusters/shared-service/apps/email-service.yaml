@@ -65,7 +65,7 @@ metadata:
     argocd-image-updater.argoproj.io/image-list: email=gauaslab/email-service
     argocd-image-updater.argoproj.io/email.update-strategy: digest
 spec:
-  replicas: 1
+  replicas: 0
   selector:
     matchLabels:
       app: email-service
