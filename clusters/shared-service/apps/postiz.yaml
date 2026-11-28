@@ -1,0 +1,147 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postiz-config
+  namespace: shared-service
+  labels:
+    app: postiz
+    environment: shared-service
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postiz
+  namespace: shared-service
+  labels:
+    app: postiz
+    environment: shared-service
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: postiz
+  template:
+    metadata:
+      labels:
+        app: postiz
+        environment: shared-service
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: whale
+      containers:
+        - name: postiz
+          image: ghcr.io/gitroomhq/postiz-app:latest
+          envFrom:
+            - secretRef:
+                name: postiz-secrets
+          env:
+            - name: MAIN_URL
+              value: "https://reels.gauas.com"
+            - name: FRONTEND_URL
+              value: "https://reels.gauas.com"
+            - name: NEXT_PUBLIC_BACKEND_URL
+              value: "https://reels.gauas.com/api"
+            - name: BACKEND_INTERNAL_URL
+              value: "http://localhost:3000"
+            - name: REDIS_URL
+              value: "redis://dragonfly.shared-service.svc.cluster.local:6379"
+            - name: TEMPORAL_ADDRESS
+              value: "temporal.shared-service.svc.cluster.local:7233"
+            - name: IS_GENERAL
+              value: "true"
+            - name: DISABLE_REGISTRATION
+              value: "false"
+            - name: RUN_CRON
+              value: "true"
+            - name: API_LIMIT
+              value: "30"
+            - name: NX_ADD_PLUGINS
+              value: "false"
+            - name: STORAGE_PROVIDER
+              value: "local"
+            - name: UPLOAD_DIRECTORY
+              value: "/uploads"
+            - name: NEXT_PUBLIC_UPLOAD_DIRECTORY
+              value: "/uploads"
+          ports:
+            - containerPort: 5000
+              name: http
+          resources:
+            requests:
+              cpu: 200m
+              memory: 768Mi
+            limits:
+              cpu: "2"
+              memory: 1536Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 5000
+            initialDelaySeconds: 40
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 12
+          volumeMounts:
+            - name: uploads
+              mountPath: /uploads
+            - name: config
+              mountPath: /config
+      volumes:
+        - name: uploads
+          hostPath:
+            path: /data/postiz-uploads
+            type: DirectoryOrCreate
+        - name: config
+          persistentVolumeClaim:
+            claimName: postiz-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postiz
+  namespace: shared-service
+  labels:
+    app: postiz
+    environment: shared-service
+spec:
+  selector:
+    app: postiz
+  ports:
+    - name: http
+      port: 5000
+      targetPort: 5000
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: postiz
+  namespace: shared-service
+  labels:
+    app: postiz
+    environment: shared-service
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - reels.gauas.com
+      secretName: reels-gauas-tls
+  rules:
+    - host: reels.gauas.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: postiz
+                port:
+                  number: 5000
