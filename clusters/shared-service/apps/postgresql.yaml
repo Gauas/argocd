@@ -92,7 +92,7 @@ metadata:
     argocd.argoproj.io/sync-wave: "1"
 spec:
   serviceName: postgresql-headless
-  replicas: 1
+  replicas: 0
   selector:
     matchLabels:
       app: postgresql
@@ -115,6 +115,13 @@ spec:
           {{- end }}
 
     spec:
+      nodeSelector:
+        kubernetes.io/hostname: master
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Equal
+          value: "true"
+          effect: NoSchedule
       serviceAccountName: postgresql
       securityContext:
         fsGroup: 999
