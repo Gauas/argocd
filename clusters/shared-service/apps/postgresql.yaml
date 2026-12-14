@@ -40,14 +40,13 @@ metadata:
     app: postgresql
     purpose: migrations
 spec:
-  type: NodePort
+  type: ClusterIP
   selector:
     app: postgresql
   ports:
     - name: postgres
       port: 5432
       targetPort: 5432
-      nodePort: 30033
 
 ---
 # Headless service required by StatefulSet for stable DNS per pod
@@ -92,7 +91,7 @@ metadata:
     argocd.argoproj.io/sync-wave: "1"
 spec:
   serviceName: postgresql-headless
-  replicas: 1
+  replicas: 0
   selector:
     matchLabels:
       app: postgresql
@@ -387,8 +386,7 @@ spec:
   # The database pod currently runs on peguin. Local traffic policy avoids the
   # cluster's broken cross-node overlay path and preserves the client address.
   # Cloudflare should target 100.79.236.54:5432 via Spectrum or a TCP Tunnel.
-  type: LoadBalancer
-  externalTrafficPolicy: Local
+  type: ClusterIP
   selector:
     app: postgresql
   ports:
