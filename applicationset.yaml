@@ -7,9 +7,6 @@ spec:
   generators:
     - list:
         elements:
-          - environment: shared-service
-            branch: master
-            path: clusters/shared-service
           - environment: production
             branch: production
             path: clusters/production
